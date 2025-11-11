@@ -90,6 +90,7 @@ void
 usertrapret(void)
 {
   struct proc *p = myproc();
+  struct thread *t = mythread();
 
   // we're about to switch the destination of traps from
   // kerneltrap() to usertrap(), so turn off interrupts until
@@ -103,7 +104,7 @@ usertrapret(void)
   // set up trapframe values that uservec will need when
   // the process next traps into the kernel.
   mythread()->trapframe->kernel_satp = r_satp();         // kernel page table
-  mythread()->trapframe->kernel_sp = KSTACK(p->pid) + PGSIZE;
+  mythread()->trapframe->kernel_sp = KSTACK(p->pid, t->tid) + PGSIZE;
   mythread()->trapframe->kernel_trap = (uint64)usertrap;
   mythread()->trapframe->kernel_hartid = r_tp();         // hartid for cpuid()
 
@@ -128,7 +129,7 @@ usertrapret(void)
   uint64 trampoline_userret = TRAMPOLINE + (userret - trampoline);
   
   // CSE 536: (Task 2.1.2) - Pass the address of the current thread's TRAPFRAME in s11
-  
+  asm volatile("mv s11, %0" : : "r"((uint64)(TRAPFRAME(t->tid))));
   ((void (*)(uint64))trampoline_userret)(satp);
 }
 

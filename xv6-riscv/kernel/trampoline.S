@@ -35,7 +35,7 @@ uservec:
         # (TRAPFRAME) in every process's user page table.
 
         # CSE 536: (Task 2.1.2) - Read the correct trapframe address from s11
-        li a0, TRAPFRAME
+        mv a0, s11   
         
         # save the user registers in TRAPFRAME
         sd ra, 40(a0)
@@ -63,7 +63,7 @@ uservec:
         sd s8, 224(a0)
         sd s9, 232(a0)
         sd s10, 240(a0)
-        sd s11, 248(a0)
+        # sd s11, 248(a0)
         sd t3, 256(a0)
         sd t4, 264(a0)
         sd t5, 272(a0)
@@ -111,7 +111,7 @@ userret:
         sfence.vma zero, zero
 
         # CSE 536: (Task 2.1.2) - Read the correct trapframe address from s11
-        li a0, TRAPFRAME
+        mv a0, s11
 
         # restore all but a0 from TRAPFRAME
         ld ra, 40(a0)
@@ -139,7 +139,7 @@ userret:
         ld s8, 224(a0)
         ld s9, 232(a0)
         ld s10, 240(a0)
-        ld s11, 248(a0)
+        # ld s11, 248(a0)
         ld t3, 256(a0)
         ld t4, 264(a0)
         ld t5, 272(a0)
