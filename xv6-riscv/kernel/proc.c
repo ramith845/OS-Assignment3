@@ -180,6 +180,12 @@ found:
 static void
 freeproc(struct proc *p)
 {
+  for(int i = 0; i < MAXTHREADS; i++){
+    if(p->thread[i].trapframe)
+      kfree((void*)p->thread[i].trapframe);
+    p->thread[i].trapframe = 0;
+  }
+  
   struct thread *t;
 
   if(p->pagetable)
@@ -197,6 +203,7 @@ freeproc(struct proc *p)
     t->state = UNUSED;
     t->chan = 0;
     t->priority = 0;
+    t->tid = 0;
   }
 }
 
@@ -248,7 +255,7 @@ proc_freepagetable(pagetable_t pagetable, uint64 sz)
 
   // CSE 536: (Task 2.1.1) - unmap and free all the trapframes
   for(int i = 0; i < MAXTHREADS; i++){
-    uvmunmap(pagetable, TRAPFRAME(i), 1, 1);
+    uvmunmap(pagetable, TRAPFRAME(i), 1, 0);
   }
 
   uvmfree(pagetable, sz);
