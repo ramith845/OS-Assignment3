@@ -13,12 +13,12 @@
 #include <stdarg.h>
 
 int data = 0;
-// struct uspinlock data_lock;
+struct uspinlock data_lock;
 
 void inc(void) {
-    // uacquire(&data_lock);
+    uacquire(&data_lock);
     data++;
-    // urelease(&data_lock);
+    urelease(&data_lock);
 }
 
 void thread_func(int iter) {
@@ -40,7 +40,7 @@ main(int argc, char *argv[])
 {
     printf("[*] Running Test 4 - userspace synchronization 1\n");
     
-    // uinitlock(&data_lock, "data_lock");
+    uinitlock(&data_lock, "data_lock");
 
     int iter = 30000;
 
