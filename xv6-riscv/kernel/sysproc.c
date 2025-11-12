@@ -95,6 +95,19 @@ uint64
 sys_thread_create(void)
 {
   // CSE 536: (Task 2.2.1) - Handle argument passing for thread_create()
+  uint64 entry_addr, args_p;
+  int priority;
+  uint64 args[6];
+
+  argaddr(0, &entry_addr);
+  argaddr(1, &args_p);
+  argint(2, &priority);
+  
+  struct proc *p = myproc();
+  if(copyin(p->pagetable, (char*)args, args_p, sizeof(args)) < 0) {
+    return -1;  // Failed to copy arguments
+  }
+  thread_create(entry_addr, (uint64*)args, priority);
   return 0;
 }
 
