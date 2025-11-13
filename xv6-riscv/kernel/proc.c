@@ -37,16 +37,14 @@ proc_mapstacks(pagetable_t kpgtbl)
 {
   // CSE 536: (Task 2.1.1) - Allocate and map MAXTHREADS kernel stacks for each process according to the instructions
   struct proc *p;
-  // Allocate a kernel stack for each (process, thread) pair.
-  // Guard pages are implicitly invalid (left unmapped) per xv6 style.
   for(p = proc; p < &proc[NPROC]; p++) {
-    int pid = (int)(p - proc);
     for(int tid = 0; tid < MAXTHREADS; tid++) {
       char *pa = kalloc();
       if(pa == 0)
         panic("kalloc");
-      uint64 va = KSTACK(pid, tid);
-      kvmmap(kpgtbl, va, (uint64)pa, PGSIZE, PTE_R | PTE_W);
+      uint64 va = KSTACK((int) (p - proc), tid);
+      int perm = PTE_R | PTE_W;
+      kvmmap(kpgtbl, va, (uint64)pa, PGSIZE, perm);
     }
   }
 }
@@ -203,7 +201,7 @@ freeproc(struct proc *p)
     t->state = UNUSED;
     t->chan = 0;
     t->priority = 0;
-    t->tid = 0;
+    // t->tid = 0;
   }
 }
 
@@ -230,10 +228,11 @@ proc_pagetable(struct proc *p)
   }
 
   // CSE 536: (Task 2.1.1) - Map the MAXTHREAD trapframes right below the Trampoline as mentioned in the instructions
-  for(int i = 0; i < MAXTHREADS; i++){
+  for(int i = 0; i < MAXTHREADS; i++)
+  {
     if(mappages(pagetable, TRAPFRAME(i), PGSIZE,
-                (uint64)(p->thread[i].trapframe), PTE_R | PTE_W) < 0){
-      // Unmap previously mapped trapframes and trampoline on failure
+                (uint64)(p->thread[i].trapframe), PTE_R | PTE_W) < 0)
+    {
       for(int j = 0; j < i; j++){
         uvmunmap(pagetable, TRAPFRAME(j), 1, 0);
       }

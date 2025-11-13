@@ -6,8 +6,8 @@
 #include <stdarg.h>
 
 static char digits[] = "0123456789ABCDEF";
-static struct uspinlock printf_lock;
-static int printf_lock_initialized;
+static struct uspinlock printf_lk;
+static int lock_init;
 
 static void
 putc(int fd, char c)
@@ -102,16 +102,8 @@ fprintf(int fd, const char *fmt, ...)
 {
   va_list ap;
 
-  if(!printf_lock_initialized){
-    uinitlock(&printf_lock, "printf");
-    printf_lock_initialized = 1;
-  }
-
   va_start(ap, fmt);
-  uacquire(&printf_lock);
   vprintf(fd, fmt, ap);
-  urelease(&printf_lock);
-  va_end(ap);
 }
 
 void
@@ -120,12 +112,12 @@ printf(const char *fmt, ...)
   va_list ap;
 
   va_start(ap, fmt);
-  if(!printf_lock_initialized){
-    uinitlock(&printf_lock, "printf");
-    printf_lock_initialized = 1;
+  if(!lock_init){
+    uinitlock(&printf_lk, "printf");
+    lock_init = 1;
   }
-  uacquire(&printf_lock);
+  uacquire(&printf_lk);
   vprintf(1, fmt, ap);
-  urelease(&printf_lock);
+  urelease(&printf_lk);
   va_end(ap);
 }

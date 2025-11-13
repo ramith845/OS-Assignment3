@@ -118,5 +118,5 @@ struct proc {
   // thread state
   struct thread thread[MAXTHREADS];
   int active_threads;
-  int last_scheduled_tid;
+  int last_thread_sch;
 };

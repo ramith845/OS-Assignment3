@@ -6,6 +6,8 @@
 #include "proc.h"
 #include "defs.h"
 
+extern void usertrap(void);
+
 void thread_init(struct proc *p) {
     for(int i = 0; i < MAXTHREADS; i++) {
         initlock(&p->thread[i].lock, "thread_lock");
@@ -15,10 +17,9 @@ void thread_init(struct proc *p) {
     }
 
     p->active_threads = 1;
-    p->last_scheduled_tid = -1;
+    p->last_thread_sch = -1;
 }
 
-extern void usertrap(void);
 void thread_create(uint64 entry_func, uint64 args[], int priority) { 
     // CSE 536: (Task 2.2.2) - Write the thread creation logic
     struct proc* p = myproc();
@@ -41,19 +42,18 @@ void thread_create(uint64 entry_func, uint64 args[], int priority) {
 
     // set correct user + kernel context
     struct thread *t = &p->thread[i];
-    uint64 user_sp = t->trapframe->sp;
+    uint64 sp = t->trapframe->sp;
     *(t->trapframe) = *(mythread()->trapframe);
-    t->trapframe->sp = user_sp;
-    
+
     t->trapframe->a0 = args[0];
     t->trapframe->a1 = args[1];
     t->trapframe->a2 = args[2];
     t->trapframe->a3 = args[3];
     t->trapframe->a4 = args[4];
     t->trapframe->a5 = args[5];
-
+    t->trapframe->sp = sp;
     t->trapframe->epc = entry_func;
-    t->trapframe->kernel_satp = r_satp();         // kernel page table
+    t->trapframe->kernel_satp = r_satp();
     t->trapframe->kernel_sp = KSTACK(p->pid, i) + PGSIZE;
     t->trapframe->kernel_trap = (uint64)usertrap;
     t->trapframe->kernel_hartid = r_tp(); 
@@ -73,10 +73,7 @@ void thread_destroy() {
 
     acquire(&t->lock);
     t->state = UNUSED;
-    t->chan = 0;
     p->active_threads--;
-    printf("thread_destroy: proc=%d tid=%d priority=%d active=%d\n",
-           p->pid, t->tid, t->priority, p->active_threads);
     sched();
 }
 
@@ -121,24 +118,25 @@ void priorityScheduling(struct proc *p)
 {
     struct cpu *c = mycpu();
 
-    for(;;) {
-        int best_tid = -1;
-        int best_priority = 0;
+    while(1) 
+    {
+        int top_tid = -1;
+        int top_priority = 0;
         int alt_tid = -1;
         int alt_priority = 0;
-        int last = p->last_scheduled_tid;
+        int last_thread_sch = p->last_thread_sch;
 
         for(int i = 0; i < MAXTHREADS; i++) {
             struct thread *t = &p->thread[i];
             acquire(&t->lock);
 
             if(t->state == RUNNABLE) {
-                if(best_tid == -1 || t->priority > best_priority) {
-                    best_tid = i;
-                    best_priority = t->priority;
+                if(top_tid == -1 || t->priority > top_priority) {
+                    top_tid = i;
+                    top_priority = t->priority;
                 }
 
-                if(i != last && (alt_tid == -1 || t->priority > alt_priority)) {
+                if(i != last_thread_sch && (alt_tid == -1 || t->priority > alt_priority)) {
                     alt_tid = i;
                     alt_priority = t->priority;
                 }
@@ -147,37 +145,34 @@ void priorityScheduling(struct proc *p)
             release(&t->lock);
         }
 
-        if(best_tid < 0)
+        if(top_tid < 0)
             return;
 
-        int chosen_tid;
-        if(best_tid == last && alt_tid != -1)
-            chosen_tid = alt_tid;
-        else
-            chosen_tid = best_tid;
+        int selected = (top_tid == last_thread_sch && alt_tid != -1) ? alt_tid : top_tid;
+        struct thread *t = &p->thread[selected];
 
-        struct thread *chosen = &p->thread[chosen_tid];
-        acquire(&chosen->lock);
-        if(chosen->state != RUNNABLE) {
-            release(&chosen->lock);
+        acquire(&t->lock);
+        if(t->state != RUNNABLE) {
+            release(&t->lock);
             continue;
         }
 
-        chosen->state = RUNNING;
+        p->last_thread_sch = t->tid;
+        
+        t->state = RUNNING;
         c->proc = p;
-        c->thread = chosen;
-        c->tid = chosen->tid;
-        p->last_scheduled_tid = chosen->tid;
+        c->thread = t;
+        c->tid = t->tid;
 
-        print_schedule(p, chosen->tid);
+        print_schedule(p, t->tid);
 
-        swtch(&c->context, &chosen->context);
+        swtch(&c->context, &t->context);
 
         c->proc = 0;
         c->thread = 0;
         c->tid = -1;
 
-        release(&chosen->lock);
+        release(&t->lock);
         return;
     }
 }

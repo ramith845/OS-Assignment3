@@ -177,14 +177,10 @@ uvmunmap(pagetable_t pagetable, uint64 va, uint64 npages, int do_free)
     panic("uvmunmap: not aligned");
 
   for(a = va; a < va + npages*PGSIZE; a += PGSIZE){
-    if((pte = walk(pagetable, a, 0)) == 0){
-      printf("uvmunmap: walk failed va=%p npages=%p do_free=%d\n", a, npages, do_free);
+    if((pte = walk(pagetable, a, 0)) == 0)
       panic("uvmunmap: walk");
-    }
-    if((*pte & PTE_V) == 0){
-      printf("uvmunmap: not mapped va=%p entry=%p npages=%p do_free=%d\n", a, *pte, npages, do_free);
+    if((*pte & PTE_V) == 0)
       panic("uvmunmap: not mapped");
-    }
     if(PTE_FLAGS(*pte) == PTE_V)
       panic("uvmunmap: not a leaf");
     if(do_free){

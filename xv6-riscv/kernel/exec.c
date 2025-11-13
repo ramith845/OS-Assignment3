@@ -82,18 +82,19 @@ exec(char *path, char **argv)
   // uint64 sz1;
 
   // CSE 536: (Task 2.1.1) - Allocate and map MAXTHREADS user stacks + guard pages according to the instructions
-  uint64 stacks_start = sz;
+  uint64 stack_region = sz;
   uint64 sz1;
   for (uint64 i = 0; i < MAXTHREADS; ++i)
   {
-    if((sz1 = uvmalloc(pagetable, sz, sz + 2*PGSIZE, PTE_W | PTE_R)) == 0)
+    int perm = PTE_R | PTE_W;
+    if((sz1 = uvmalloc(pagetable, sz, sz + 2*PGSIZE, perm)) == 0)
       goto bad;
+    uvmclear(pagetable, sz);
     sz = sz1;
-    uvmclear(pagetable, sz-2*PGSIZE); // clear guard page of this pair
   }
   
-  sp = stacks_start + 2*PGSIZE;    // top of first stack page
-  stackbase = stacks_start + PGSIZE;
+  sp = stack_region + 2*PGSIZE;
+  stackbase = stack_region + PGSIZE;
 
   // Push argument strings, prepare rest of stack in ustack.
   for(argc = 0; argv[argc]; argc++) {
@@ -132,13 +133,12 @@ exec(char *path, char **argv)
   oldpagetable = p->pagetable;
   p->pagetable = pagetable;
   p->sz = sz;
-  p->thread[0].trapframe->epc = elf.entry;  // initial program counter = main
-  p->thread[0].trapframe->sp = sp; // initial stack pointer
+  p->thread[0].trapframe->epc = elf.entry;
+  p->thread[0].trapframe->sp = sp;
 
   // CSE 536: (Task 2.1.1) - set the correct user stack in the in each thread's trapframe
   for(int tid = 1; tid < MAXTHREADS; tid++) {
-    uint64 thread_stack_top = stacks_start + (tid + 1) * 2 * PGSIZE;
-    p->thread[tid].trapframe->sp = thread_stack_top;
+    p->thread[tid].trapframe->sp = stack_region + (tid + 1) * 2 * PGSIZE;
   }
   proc_freepagetable(oldpagetable, oldsz);
 

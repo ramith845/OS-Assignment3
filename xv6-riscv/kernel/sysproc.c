@@ -105,7 +105,7 @@ sys_thread_create(void)
   
   struct proc *p = myproc();
   if(copyin(p->pagetable, (char*)args, args_p, sizeof(args)) < 0) {
-    return -1;  // Failed to copy arguments
+    return -1;
   }
   thread_create(entry_addr, (uint64*)args, priority);
   return 0;

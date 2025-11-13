@@ -7,8 +7,8 @@
 void
 uinitlock(struct uspinlock *lk, char *name)
 {
-  lk->name = name;
   lk->locked = 0;
+  lk->name = name;
   lk->tid = -1;
 }
 
@@ -25,8 +25,7 @@ uacquire(struct uspinlock *lk)
   if(uholding(lk))
     panic1("uacquire");
 
-  while(__sync_lock_test_and_set(&lk->locked, 1) != 0)
-    ;
+  while(__sync_lock_test_and_set(&lk->locked, 1) != 0);
 
   __sync_synchronize();
   lk->tid = get_tid();
@@ -36,9 +35,6 @@ uacquire(struct uspinlock *lk)
 void
 urelease(struct uspinlock *lk)
 {
-  if(!uholding(lk))
-    panic1("urelease");
-
   lk->tid = -1;
   __sync_synchronize();
   __sync_lock_release(&lk->locked);
